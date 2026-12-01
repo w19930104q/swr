@@ -137,6 +137,7 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
         // written back to the cleared cache.
         const state = SWRGlobalState.get(cache) as GlobalState
         const unloadGeneration = state[8]
+        const KEY_GEN = state[11] as Record<string, number>
         const unloadedDuringRequest = () => state[8] !== unloadGeneration
         set({ _r: UNDEFINED })
 
@@ -193,6 +194,7 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
               : shouldFetchPage)
           ) {
             const revalidate = async () => {
+              const pageGeneration = KEY_GEN[pageKey]
               const hasPreloadedRequest = pageKey in PRELOAD
               if (!hasPreloadedRequest) {
                 pageData = await fn(pageArg)
@@ -204,7 +206,7 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
                 // get the page data from the preload cache
                 pageData = await req
               }
-              if (!unloadedDuringRequest()) {
+              if (!unloadedDuringRequest() && KEY_GEN[pageKey] === pageGeneration) {
                 setSWRCache({ data: pageData, _k: pageArg })
               }
               data[i] = pageData

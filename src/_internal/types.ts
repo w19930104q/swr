@@ -32,6 +32,8 @@ export type GlobalState = [
   (key: string, tags: string[]) => void,
   /** Invalidates every cache key associated with a tag */
   TagRevalidator
+  /** Per-key request generations, bumped to discard stale in-flight responses */
+  Record<string, number>
 ]
 /**
  * Response type that can be returned by fetcher functions.

@@ -201,6 +201,7 @@ export const useSWRHandler = <Data = any, Error = any>(
   const globalState = SWRGlobalState.get(cache) as GlobalState
   const [EVENT_REVALIDATORS, MUTATION, FETCH, PRELOAD, , , , , , registerTags] =
     globalState
+  const KEY_GEN = globalState[11] as Record<string, number>
 
   // `key` is the identifier of the SWR internal state,
   // `fnArg` is the argument/arguments parsed from the key, which will be passed
@@ -492,6 +493,7 @@ export const useSWRHandler = <Data = any, Error = any>(
       let requestStarted = false
       let tagsRegistered = false
       const unloadGeneration = globalState[8]
+      const keyGeneration = KEY_GEN[key]
       const opts = revalidateOpts || {}
       const registerSettledTags = () => {
         if (
@@ -612,7 +614,7 @@ export const useSWRHandler = <Data = any, Error = any>(
         //        req2---------------->res2
         // the request that fired later will always be kept.
         // The timestamp maybe be `undefined` or a number
-        if (!FETCH[key] || FETCH[key][1] !== startAt) {
+        if (!FETCH[key] || FETCH[key][1] !== startAt || KEY_GEN[key] !== keyGeneration) {
           if (shouldStartNewRequest) {
             if (callbackSafeguard()) {
               getConfig().onDiscarded(key)
@@ -834,10 +836,12 @@ export const useSWRHandler = <Data = any, Error = any>(
           isActive()
         ) {
           nextFocusRevalidatedAt = now + getConfig().focusThrottleInterval
+          KEY_GEN[key] = (KEY_GEN[key] || 0) + 1
           softRevalidate()
         }
       } else if (type == revalidateEvents.RECONNECT_EVENT) {
         if (getConfig().revalidateOnReconnect && isActive()) {
+          KEY_GEN[key] = (KEY_GEN[key] || 0) + 1
           softRevalidate()
         }
       } else if (type == revalidateEvents.MUTATE_EVENT) {
@@ -861,6 +865,11 @@ export const useSWRHandler = <Data = any, Error = any>(
     unmountedRef.current = false
     keyRef.current = key
     initialMountedRef.current = true
+    KEY_GEN[key] = (KEY_GEN[key] || 0) + 1
+    // Invalidate the current FETCH marker so the new subscriber doesn't
+    // dedupe on a request whose response will be discarded by the bumped
+    // generation check.
+    delete FETCH[key]
 
     // Keep the original key in the cache.
     setCache({ _k: fnArg })

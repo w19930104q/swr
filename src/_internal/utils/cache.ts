@@ -134,6 +134,7 @@ export const initCache = <Data = any>(
       for (const key in FETCH) delete FETCH[key]
       for (const key in PRELOAD) delete PRELOAD[key]
       for (const key in MUTATION) MUTATION[key] = [ts, ts]
+      for (const key in state[11]) state[11][key]++
       for (const tag in tagKeys) delete tagKeys[tag]
       for (const key in keyTags) delete keyTags[key]
 
@@ -184,7 +185,8 @@ export const initCache = <Data = any>(
           unload,
           0,
           registerTags,
-          revalidateTag
+          revalidateTag,
+          Object.create(null)
         ])
         if (!IS_SERVER) {
           // When listening to the native events for auto revalidations,

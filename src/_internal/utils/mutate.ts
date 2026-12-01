@@ -95,7 +95,7 @@ export async function internalMutate<Data>(
     const [EVENT_REVALIDATORS, MUTATION, FETCH, PRELOAD] = SWRGlobalState.get(
       cache
     ) as GlobalState
-
+    const KEY_GEN = SWRGlobalState.get(cache)?.[11] as Record<string, number>
     const startRevalidate = () => {
       const revalidators = EVENT_REVALIDATORS[key]
       const revalidate = isFunction(options.revalidate)
@@ -128,6 +128,7 @@ export async function internalMutate<Data>(
     // Update global timestamps.
     const beforeMutationTs = getTimestamp()
     MUTATION[key] = [beforeMutationTs, 0]
+    KEY_GEN[key] = (KEY_GEN[key] || 0) + 1
 
     const hasOptimisticData = !isUndefined(optimisticData)
     const state = get()
