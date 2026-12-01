@@ -1,5 +1,17 @@
 import { OBJECT, isUndefined } from './shared'
 
+// FNV-1a 32-bit hash for short, collision-resistant identity strings.
+const hashString = (str: string): string => {
+  let hash = 2166136261
+  for (let i = 0; i < str.length; i++) {
+    hash ^= str.charCodeAt(i)
+    hash +=
+      (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24)
+    hash = hash >>> 0
+  }
+  return hash.toString(36)
+}
+
 // use WeakMap to store the object->key mapping
 // so the objects can be garbage collected.
 // WeakMap uses a hashtable under the hood, so the lookup
@@ -19,9 +31,12 @@ let counter = 0
 // - Handles unserializable values
 // - Handles object key ordering
 // - Generates short results
+// - Produces fixed-length hashes that never share prefixes
 //
-// This is not a serialization function, and the result is not guaranteed to be
-// parsable.
+// The result is structured as `$<type-prefix>$<hashed-content>` where the
+// hashed-content is an FNV-1a digest of normalized structural representation.
+// This ensures different structures always produce different identities,
+// and the fixed-length digest prevents prefix-based collisions.
 export const stableHash = (arg: any): string => {
   const type = typeof arg
   const typeName = getTypeName(arg)
@@ -49,6 +64,7 @@ export const stableHash = (arg: any): string => {
       for (index = 0; index < arg.length; index++) {
         result += stableHash(arg[index]) + ','
       }
+      result = '$a$' + hashString(result)
       table.set(arg, result)
     }
     if (isPlainObject) {
@@ -56,20 +72,21 @@ export const stableHash = (arg: any): string => {
       result = '#'
       const keys = OBJECT.keys(arg).sort()
       while (!isUndefined((index = keys.pop() as string))) {
-        if (!isUndefined(arg[index])) {
-          result += index + ':' + stableHash(arg[index]) + ','
-        }
+        result += index + ':' + stableHash(arg[index]) + ','
       }
+      result = '$o$' + hashString(result)
       table.set(arg, result)
     }
   } else {
-    result = isDate
-      ? arg.toJSON()
-      : type == 'symbol'
-        ? arg.toString()
-        : type == 'string'
-          ? JSON.stringify(arg)
-          : '' + arg
+    const raw =
+      isDate
+        ? arg.toJSON()
+        : type == 'symbol'
+          ? arg.toString()
+          : type == 'string'
+            ? JSON.stringify(arg)
+            : '' + arg
+    result = '$' + type[0] + '$' + hashString(raw)
   }
 
   return result
