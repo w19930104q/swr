@@ -222,7 +222,7 @@ export const useSWRHandler = <Data = any, Error = any>(
   const getConfig = () => configRef.current
   const isActive = () => getConfig().isVisible() && getConfig().isOnline()
 
-  const [getCache, setCache, subscribeCache, getInitialCache] =
+  const [getCache, setCache, subscribeCache] =
     createCacheHelper<
       Data,
       State<Data, any> & {
@@ -272,7 +272,6 @@ export const useSWRHandler = <Data = any, Error = any>(
   const isInitialMount = !initialMountedRef.current
   const getSnapshot = useMemo(() => {
     const cachedData = getCache()
-    const initialData = getInitialCache()
     const getSelectedCache = (state: ReturnType<typeof getCache>) => {
       // We only select the needed fields from the state.
       const snapshot = mergeObjects(state)
@@ -306,10 +305,8 @@ export const useSWRHandler = <Data = any, Error = any>(
     }
 
     const clientSnapshot = getSelectedCache(cachedData)
-    const serverSnapshot =
-      cachedData === initialData
-        ? clientSnapshot
-        : getSelectedCache(initialData)
+    const serverSnapshot = clientSnapshot
+
     // To make sure that we are returning the same object reference to avoid
     // unnecessary re-renders, we keep the previous snapshot and use deep
     // comparison to check if we need to return a new one.
