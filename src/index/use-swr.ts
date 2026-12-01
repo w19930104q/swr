@@ -23,7 +23,8 @@ import {
   revalidateEvents,
   mergeObjects,
   isPromiseLike,
-  noop
+  noop,
+  getNetworkGeneration
 } from '../_internal'
 import type {
   State,
@@ -492,6 +493,7 @@ export const useSWRHandler = <Data = any, Error = any>(
       let requestStarted = false
       let tagsRegistered = false
       const unloadGeneration = globalState[8]
+      const requestGeneration = getNetworkGeneration()
       const opts = revalidateOpts || {}
       const registerSettledTags = () => {
         if (
@@ -711,7 +713,7 @@ export const useSWRHandler = <Data = any, Error = any>(
                     }
                   },
                   {
-                    retryCount: (opts.retryCount || 0) + 1,
+                    retryCount: getNetworkGeneration() !== requestGeneration ? 1 : (opts.retryCount || 0) + 1,
                     dedupe: true
                   }
                 )

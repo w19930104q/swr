@@ -12,6 +12,9 @@ import { isUndefined, noop } from './shared'
 let online = true
 const isOnline = () => online
 
+let networkGeneration = 0
+export const getNetworkGeneration = () => networkGeneration
+
 // For node and React Native, `add/removeEventListener` doesn't exist on window.
 const [onWindowEvent, offWindowEvent] =
   isWindowDefined && window.addEventListener
@@ -44,6 +47,7 @@ const initReconnect = (callback: () => void) => {
   // revalidate on reconnected
   const onOnline = () => {
     online = true
+    networkGeneration++
     callback()
   }
   // nothing to revalidate, just update the status
@@ -60,7 +64,8 @@ const initReconnect = (callback: () => void) => {
 
 export const preset = {
   isOnline,
-  isVisible
+  isVisible,
+  getNetworkGeneration
 } as const
 
 export const defaultConfigOptions: ProviderConfiguration = {

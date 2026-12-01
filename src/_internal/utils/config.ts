@@ -16,6 +16,8 @@ import { isUndefined, noop, mergeObjects } from './shared'
 
 import { dequal } from 'dequal/lite'
 
+import { getNetworkGeneration } from './web-preset'
+
 // error retry
 const onErrorRetry = (
   _: unknown,
@@ -38,7 +40,11 @@ const onErrorRetry = (
     return
   }
 
-  setTimeout(revalidate, timeout, opts)
+  const generation = getNetworkGeneration()
+  setTimeout(() => {
+    if (generation !== getNetworkGeneration()) return
+    revalidate(opts)
+  }, timeout)
 }
 
 const compare = dequal
