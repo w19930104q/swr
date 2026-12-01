@@ -14,7 +14,8 @@ import {
   withMiddleware,
   INFINITE_PREFIX,
   SWRGlobalState,
-  cache as defaultCache
+  cache as defaultCache,
+  getTimestamp
 } from '../_internal'
 import type {
   BareFetcher,
@@ -132,6 +133,10 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
         // get the revalidate context
         const forceRevalidateAll = get()._i
         const shouldRevalidatePage = get()._r
+        // Capture the fetch timestamp to prevent stale page writes from
+        // overwriting results of a newer infinite fetch.
+        const fetchTs = getTimestamp()
+        set({ _f: fetchTs })
         // Capture the cache's unload generation (bumped by every `unload()`
         // call) so page responses that resolve after an unload are not
         // written back to the cleared cache.
@@ -205,7 +210,11 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
                 pageData = await req
               }
               if (!unloadedDuringRequest()) {
-                setSWRCache({ data: pageData, _k: pageArg })
+                // Only write to the individual page cache if no newer fetch
+                // has started (checked via fetch timestamp in infinite cache).
+                if (get()._f === fetchTs) {
+                  setSWRCache({ data: pageData, _k: pageArg })
+                }
               }
               data[i] = pageData
             }
@@ -305,6 +314,7 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
           Data,
           SWRInfiniteCacheValue<Data[], any>
         >(cache, infiniteKey)
+        const infiniteCacheData = getInfiniteCache().data
         let previousPageData = null
         for (let i = 0; i < size; ++i) {
           const [pageKey] = serialize(getKey(i, previousPageData))
@@ -312,16 +322,25 @@ export const infinite = (<Data, Error>(useSWRNext: SWRHook) =>
             Data,
             SWRInfiniteCacheValue<Data, any>
           >(cache, pageKey)
-          // Get the cached page data.
-          const pageData = pageKey ? getCache().data : UNDEFINED
+          // Get the cached page data from the individual page cache.
+          let pageData: Data | undefined = pageKey ? getCache().data : UNDEFINED
 
-          // Call `mutate` with infinte cache data if we can't get it from the page cache.
-          if (isUndefined(pageData)) {
-            return mutate(getInfiniteCache().data)
+          // If the individual cache is missing, try the infinite cache at this index.
+          if (isUndefined(pageData) && !isUndefined(infiniteCacheData)) {
+            pageData = (infiniteCacheData as Data[])[i]
           }
 
-          data.push(pageData)
-          previousPageData = pageData
+          if (!isUndefined(pageData)) {
+            data.push(pageData)
+            previousPageData = pageData
+          }
+        }
+        // If no data was assembled and the infinite cache was empty
+        // (e.g., using fallbackData that hasn't been written to cache yet),
+        // trigger revalidation without mutating the cache to preserve the
+        // current fallback display.
+        if (!data.length && isUndefined(infiniteCacheData)) {
+          return mutate()
         }
         return mutate(data)
       },
